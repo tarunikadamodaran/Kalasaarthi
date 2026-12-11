@@ -17,21 +17,34 @@ def test_settings() -> Settings:
     """Return test settings pointing to real Postgres and Redis."""
     return Settings(
         app_env="test",
-        database_url=os.getenv(
-            "TEST_DATABASE_URL",
-            "postgresql+asyncpg://kalasaarthi:kalasaarthi_dev_pass@localhost:5432/kalasaarthi",
+        database_url=(
+            os.getenv("TEST_DATABASE_URL")
+            or os.getenv("DATABASE_URL")
+            or "postgresql+asyncpg://kalasaarthi:kalasaarthi_dev_pass@localhost:5432/kalasaarthi"
         ),
-        redis_url=os.getenv("TEST_REDIS_URL", "redis://localhost:6379/1"),
+        redis_url=os.getenv("TEST_REDIS_URL")
+        or os.getenv("REDIS_URL")
+        or "redis://localhost:6379/1",
         jwt_secret_key="test-jwt-secret-key-at-least-32-bytes-long",
         csrf_secret_key="test-csrf-secret-key-at-least-32-bytes-long",
         ai_provider="mock",
         auth_max_failed_attempts=3,
         auth_lockout_seconds=60,
-        s3_endpoint_url=os.getenv("TEST_S3_ENDPOINT", "http://localhost:9000"),
-        s3_public_endpoint_url=os.getenv("TEST_S3_ENDPOINT", "http://localhost:9000"),
+        s3_endpoint_url=(
+            os.getenv("TEST_S3_ENDPOINT") or os.getenv("S3_ENDPOINT_URL") or "http://localhost:9000"
+        ),
+        s3_public_endpoint_url=(
+            os.getenv("TEST_S3_ENDPOINT")
+            or os.getenv("S3_PUBLIC_ENDPOINT_URL")
+            or "http://localhost:9000"
+        ),
         s3_bucket_name="kalasaarthi-test",
-        s3_access_key_id=os.getenv("TEST_S3_ACCESS_KEY", "minioadmin"),
-        s3_secret_access_key=os.getenv("TEST_S3_SECRET_KEY", "minioadmin123"),
+        s3_access_key_id=(
+            os.getenv("TEST_S3_ACCESS_KEY") or os.getenv("S3_ACCESS_KEY_ID") or "minioadmin"
+        ),
+        s3_secret_access_key=(
+            os.getenv("TEST_S3_SECRET_KEY") or os.getenv("S3_SECRET_ACCESS_KEY") or "minioadmin123"
+        ),
     )
 
 
