@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{% if lang == 'hi' %}कलासारथी बाज़ार{% elif lang == 'ta' %}கலாசாரதி சந்தை{% else %}KalaSaarthi — Artisan Marketplace{% endif %}{% endblock %}
+{% block head_extra %}
+<link rel="canonical" href="{{ base_url }}/?lang={{ lang }}" />
+<link rel="alternate" hreflang="en" href="{{ base_url }}/?lang=en" />
+<link rel="alternate" hreflang="hi" href="{{ base_url }}/?lang=hi" />
+<link rel="alternate" hreflang="ta" href="{{ base_url }}/?lang=ta" />
+<link rel="alternate" hreflang="x-default" href="{{ base_url }}/" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="KalaSaarthi Artisan Marketplace" />
+<meta property="og:description" content="Direct-from-artisan Indian crafts in English, Hindi, and Tamil." />
+{% endblock %}
+{% block content %}
+<h1>{% if lang == 'hi' %}हस्तनिर्मित भारतीय शिल्प{% elif lang == 'ta' %}கைவினைப் பொருட்கள் சந்தை{% else %}Handcrafted by Indian Artisans{% endif %}</h1>
+<form class="search-bar" method="get" action="/" role="search" aria-label="Search crafts">
+  <input type="hidden" name="lang" value="{{ lang }}" />
+  <label class="skip-link" for="search-q">Search crafts</label>
+  <input id="search-q" type="search" name="q" value="{{ query }}" placeholder="Search pottery, silk, brass / मिट्टी / சுடுமண்..." />
+  <button class="btn btn-primary" type="submit">Search</button>
+</form>
+
+{% if listings %}
+<section class="grid" aria-label="Marketplace listings">
+  {% for item in listings %}
+  <article class="card" data-listing-slug="{{ item.slug }}">
+    {% if item.image_url %}
+    <img src="{{ item.image_url }}" alt="{{ item.title }}" loading="lazy" width="400" height="300" />
+    {% endif %}
+    <div class="card-body">
+      <h2><a href="/products/{{ item.slug }}?lang={{ lang }}">{{ item.title }}</a></h2>
+      <p class="price">₹{{ "%.2f"|format(item.price_paise / 100) }}</p>
+      <p>
+        <span class="badge {% if item.stock_qty == 0 %}badge-out{% endif %}" data-stock-badge="{{ item.slug }}">
+          {% if item.stock_qty > 0 %}In stock ({{ item.stock_qty }}){% else %}Out of stock{% endif %}
+        </span>
+      </p>
+      <a class="btn btn-outline" href="/products/{{ item.slug }}?lang={{ lang }}">View Craft</a>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<p>No published artisan crafts match your search yet.</p>
+{% endif %}
+
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    if (typeof EventSource === "undefined") return;
+    const es = new EventSource("/api/v1/realtime/catalog");
+    es.addEventListener("inventory.updated", function (ev) {
+      const msg = JSON.parse(ev.data);
+      const slug = msg.payload && msg.payload.slug;
+      const qty = msg.payload && msg.payload.stock_qty;
+      if (!slug) return;
+      const el = document.querySelector('[data-stock-badge="' + CSS.escape(slug) + '"]');
+      if (el) {
+        el.textContent = qty > 0 ? "In stock (" + qty + ")" : "Out of stock";
+        el.classList.toggle("badge-out", qty <= 0);
+      }
+    });
+  })();
+</script>
+{% endblock %}

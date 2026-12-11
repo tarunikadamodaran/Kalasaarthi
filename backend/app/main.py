@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import Counter, Histogram
 
 from app.core.config import Settings, get_settings
@@ -20,6 +21,8 @@ from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
 from app.modules.listings.router import router as listings_router
+from app.modules.listings.ssr_router import _FRONTEND_DIST
+from app.modules.listings.ssr_router import router as ssr_router
 from app.modules.media.router import router as media_router
 from app.modules.realtime.router import router as realtime_router
 from app.modules.search.router import router as search_router
@@ -120,6 +123,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai_router)
     app.include_router(realtime_router)
     app.include_router(search_router)
+    app.include_router(ssr_router)
+    if (_FRONTEND_DIST / "assets").exists():
+        app.mount(
+            "/app/assets",
+            StaticFiles(directory=str(_FRONTEND_DIST / "assets")),
+            name="spa-assets",
+        )
+    if (_FRONTEND_DIST / "fonts").exists():
+        app.mount(
+            "/app/fonts",
+            StaticFiles(directory=str(_FRONTEND_DIST / "fonts")),
+            name="spa-fonts",
+        )
     return app
 
 

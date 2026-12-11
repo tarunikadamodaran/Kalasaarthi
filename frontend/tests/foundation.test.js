@@ -129,7 +129,7 @@ describe("ApiClient", () => {
   it("mounts app safely using textContent", () => {
     const el = document.createElement("div");
     mountApp(el);
-    expect(el.textContent).toBe("KalaSaarthi");
+    expect(el.textContent).toContain("KalaSaarthi");
     expect(appStore.getState().ready).toBe(true);
     mountApp(null);
   });

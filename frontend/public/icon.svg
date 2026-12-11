@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="KalaSaarthi">
+  <rect width="128" height="128" rx="24" fill="#9a3412"/>
+  <circle cx="64" cy="52" r="24" fill="#fed7aa"/>
+  <path d="M32 100c0-17.7 14.3-32 32-32s32 14.3 32 32H32z" fill="#ffedd5"/>
+</svg>

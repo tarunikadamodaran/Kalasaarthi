@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}KalaSaarthi — Authentic Indian Artisan Marketplace{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Discover handmade pottery, handloom silk, woodcraft, and metalcraft directly from traditional Indian artisans.{% endblock %}" />
+    {% block head_extra %}{% endblock %}
+    <link rel="manifest" href="/app/manifest.webmanifest" />
+    <meta name="theme-color" content="#9a3412" />
+    <style nonce="{{ csp_nonce }}">
+      @layer reset, tokens, base, layout, components;
+      @layer reset {
+        *, *::before, *::after { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+      }
+      @layer tokens {
+        :root {
+          --ks-bg: #fffaf5;
+          --ks-surface: #ffffff;
+          --ks-text: #1c1917;
+          --ks-muted: #57534e;
+          --ks-accent: #9a3412;
+          --ks-accent-fg: #ffffff;
+          --ks-border: #e7e5e4;
+          --ks-ok: #166534;
+          --ks-radius: 0.75rem;
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --ks-bg: #141210;
+            --ks-surface: #1f1b18;
+            --ks-text: #f5f5f4;
+            --ks-muted: #a8a29e;
+            --ks-accent: #ea580c;
+            --ks-border: #292524;
+          }
+        }
+      }
+      @layer base {
+        body { background: var(--ks-bg); color: var(--ks-text); }
+        a { color: var(--ks-accent); }
+        .skip-link { position: absolute; inset-inline-start: -9999px; }
+        .skip-link:focus { position: static; display: inline-block; padding: 0.75rem 1rem; background: var(--ks-accent); color: var(--ks-accent-fg); }
+      }
+      @layer layout {
+        .container { max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
+        .site-header { background: var(--ks-surface); border-block-end: 1px solid var(--ks-border); padding-block: 0.875rem; }
+        .header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+        .brand { font-size: 1.375rem; font-weight: 800; text-decoration: none; color: var(--ks-accent); }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr)); gap: 1.25rem; margin-block: 1.5rem; }
+        .site-footer { border-block-start: 1px solid var(--ks-border); padding-block: 1.5rem; margin-block-start: 3rem; color: var(--ks-muted); font-size: 0.875rem; }
+      }
+      @layer components {
+        .card { background: var(--ks-surface); border: 1px solid var(--ks-border); border-radius: var(--ks-radius); overflow: hidden; display: flex; flex-direction: column; }
+        .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ks-border); }
+        .card-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; flex: 1; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 1rem; border-radius: 0.5rem; font-weight: 600; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
+        .btn-primary { background: var(--ks-accent); color: var(--ks-accent-fg); }
+        .btn-outline { background: transparent; border-color: var(--ks-border); color: var(--ks-text); }
+        .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #dcfce7; color: #14532d; }
+        .badge-out { background: #fee2e2; color: #7f1d1d; }
+        .price { font-size: 1.125rem; font-weight: 700; }
+        .search-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 1.25rem; }
+        .search-bar input, .search-bar select { min-height: 44px; padding-inline: 0.75rem; border: 1px solid var(--ks-border); border-radius: 0.5rem; background: var(--ks-surface); color: var(--ks-text); flex: 1 1 14rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+      <div class="container header-row">
+        <a class="brand" href="/?lang={{ lang }}">KalaSaarthi</a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a class="btn btn-outline" href="/?lang=en">EN</a>
+          <a class="btn btn-outline" href="/?lang=hi">हिन्दी</a>
+          <a class="btn btn-outline" href="/?lang=ta">தமிழ்</a>
+          <a class="btn btn-primary" href="/app">Seller Studio</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main-content" class="container">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <p>KalaSaarthi — Open-source (GPL-3.0) Artisan Marketplace. Built for English, हिन्दी, and தமிழ்.</p>
+      </div>
+    </footer>
+  </body>
+</html>

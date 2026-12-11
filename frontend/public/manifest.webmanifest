@@ -1,0 +1,17 @@
+{
+  "name": "KalaSaarthi Artisan Studio",
+  "short_name": "KalaSaarthi",
+  "description": "Voice-first AI marketplace for traditional Indian artisans",
+  "start_url": "/app",
+  "scope": "/app",
+  "display": "standalone",
+  "background_color": "#fffaf5",
+  "theme_color": "#9a3412",
+  "icons": [
+    {
+      "src": "/app/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

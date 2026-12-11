@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ seo_title }}{% endblock %}
+{% block meta_description %}{{ seo_description }}{% endblock %}
+{% block head_extra %}
+<link rel="canonical" href="{{ base_url }}/products/{{ listing.slug }}?lang={{ lang }}" />
+<link rel="alternate" hreflang="en" href="{{ base_url }}/products/{{ listing.slug }}?lang=en" />
+<link rel="alternate" hreflang="hi" href="{{ base_url }}/products/{{ listing.slug }}?lang=hi" />
+<link rel="alternate" hreflang="ta" href="{{ base_url }}/products/{{ listing.slug }}?lang=ta" />
+<link rel="alternate" hreflang="x-default" href="{{ base_url }}/products/{{ listing.slug }}" />
+<meta property="og:type" content="product" />
+<meta property="og:title" content="{{ seo_title }}" />
+<meta property="og:description" content="{{ seo_description }}" />
+<meta property="og:url" content="{{ base_url }}/products/{{ listing.slug }}?lang={{ lang }}" />
+{% if image_url %}<meta property="og:image" content="{{ image_url }}" />{% endif %}
+<meta property="product:price:amount" content="{{ '%.2f'|format(listing.price_paise / 100) }}" />
+<meta property="product:price:currency" content="{{ listing.currency }}" />
+<script type="application/ld+json" nonce="{{ csp_nonce }}">
+{{ json_ld | safe }}
+</script>
+{% endblock %}
+{% block content %}
+<nav aria-label="Breadcrumb" style="margin-block: 1rem;">
+  <a href="/?lang={{ lang }}">Marketplace</a> / <span aria-current="page">{{ title }}</span>
+</nav>
+<article class="card" style="padding: 1.25rem; gap: 1rem;">
+  {% if image_url %}
+  <img src="{{ image_url }}" alt="{{ title }}" style="max-height: 28rem; object-fit: contain;" />
+  {% endif %}
+  <h1>{{ title }}</h1>
+  <p class="price" id="live-price">₹{{ "%.2f"|format(listing.price_paise / 100) }}</p>
+  <p>
+    <span id="live-stock" class="badge {% if listing.stock_qty == 0 %}badge-out{% endif %}">
+      {% if listing.stock_qty > 0 %}In stock ({{ listing.stock_qty }}){% else %}Out of stock{% endif %}
+    </span>
+  </p>
+  <p>{{ description }}</p>
+  {% if tags %}
+  <p aria-label="Tags">
+    {% for tag in tags %}<span class="badge" style="margin-inline-end: 0.35rem;">#{{ tag }}</span>{% endfor %}
+  </p>
+  {% endif %}
+  <div>
+    <a class="btn btn-primary" href="/app#/cart?add={{ listing.id }}">Add to Cart</a>
+  </div>
+</article>
+
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    if (typeof EventSource === "undefined") return;
+    const targetSlug = {{ listing.slug | tojson }};
+    const es = new EventSource("/api/v1/realtime/catalog");
+    es.addEventListener("inventory.updated", function (ev) {
+      const msg = JSON.parse(ev.data);
+      if (msg.payload && msg.payload.slug === targetSlug) {
+        const badge = document.getElementById("live-stock");
+        const qty = Number(msg.payload.stock_qty);
+        if (badge) {
+          badge.textContent = qty > 0 ? "In stock (" + qty + ")" : "Out of stock";
+          badge.classList.toggle("badge-out", qty <= 0);
+        }
+      }
+    });
+    es.addEventListener("price.updated", function (ev) {
+      const msg = JSON.parse(ev.data);
+      if (msg.payload && msg.payload.slug === targetSlug) {
+        const priceEl = document.getElementById("live-price");
+        if (priceEl) {
+          priceEl.textContent = "₹" + (Number(msg.payload.price_paise) / 100).toFixed(2);
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}
