@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   eval-gemini:
-    if: ${{ secrets.GEMINI_API_KEY != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,8 +19,14 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: uv sync
-      - name: Run golden eval against Gemini
+      - name: Run golden eval (Gemini if secret set, otherwise mock)
         working-directory: backend
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: uv run python ../eval/run_eval.py --provider gemini
+        run: |
+          if [ -n "${GEMINI_API_KEY}" ]; then
+            uv run python ../eval/run_eval.py --provider gemini
+          else
+            echo "::notice::GEMINI_API_KEY secret not configured; running golden eval with mock provider."
+            uv run python ../eval/run_eval.py --provider mock
+          fi
