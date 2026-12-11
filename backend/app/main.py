@@ -15,7 +15,11 @@ from app.core.db import create_engine_and_sessionmaker
 from app.core.logging import configure_logging, get_logger
 from app.core.redis import create_redis_client
 from app.core.telemetry import configure_telemetry
+from app.modules.admin.router import router as admin_router
+from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
+from app.modules.sellers.router import router as sellers_router
+from app.modules.users.router import router as users_router
 
 HTTP_REQUESTS_TOTAL = Counter(
     "kalasaarthi_http_requests_total",
@@ -102,6 +106,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     configure_telemetry(app)
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(users_router)
+    app.include_router(sellers_router)
+    app.include_router(admin_router)
     return app
 
 

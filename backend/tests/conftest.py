@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from app.core.config import Settings
+from app.core.redis import create_redis_client
 from app.main import create_app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -21,7 +22,11 @@ def test_settings() -> Settings:
             "postgresql+asyncpg://kalasaarthi:kalasaarthi_dev_pass@localhost:5432/kalasaarthi",
         ),
         redis_url=os.getenv("TEST_REDIS_URL", "redis://localhost:6379/1"),
+        jwt_secret_key="test-jwt-secret-key-at-least-32-bytes-long",
+        csrf_secret_key="test-csrf-secret-key-at-least-32-bytes-long",
         ai_provider="mock",
+        auth_max_failed_attempts=3,
+        auth_lockout_seconds=60,
     )
 
 
@@ -37,7 +42,7 @@ async def client(test_settings: Settings) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 async def db_session(test_settings: Settings) -> AsyncIterator[AsyncSession]:
-    """Yield a clean database session against real PostgreSQL."""
+    """Yield an async database session against real PostgreSQL."""
     app = create_app(test_settings)
     async with app.router.lifespan_context(app), app.state.session_factory() as session:
         yield session
@@ -45,10 +50,19 @@ async def db_session(test_settings: Settings) -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture(autouse=True)
-async def _clean_redis(test_settings: Settings) -> AsyncIterator[None]:
-    """Flush test Redis DB after each test."""
+async def _clean_state(test_settings: Settings) -> AsyncIterator[None]:
+    """Clean PostgreSQL tables and test Redis DB after each test."""
     yield
-    from app.core.redis import create_redis_client
+    app = create_app(test_settings)
+    async with app.router.lifespan_context(app), app.state.session_factory() as session:
+        await session.execute(
+            text(
+                "TRUNCATE TABLE audit_log, ai_generations, payments, order_items, orders, "
+                "listing_media, listings, categories, seller_profiles, refresh_tokens, users "
+                "RESTART IDENTITY CASCADE"
+            )
+        )
+        await session.commit()
 
     redis_client = create_redis_client(test_settings.redis_url)
     try:

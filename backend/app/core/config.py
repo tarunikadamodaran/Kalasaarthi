@@ -1,5 +1,6 @@
 """Typed application settings loaded from environment variables."""
 
+import secrets
 from functools import lru_cache
 from typing import Literal
 
@@ -94,6 +95,11 @@ class Settings(BaseSettings):
                 raise ValueError("CSRF_SECRET_KEY must be at least 32 characters in production")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production")
+        else:
+            if not self.jwt_secret_key:
+                self.jwt_secret_key = secrets.token_urlsafe(32)
+            if not self.csrf_secret_key:
+                self.csrf_secret_key = secrets.token_urlsafe(32)
         return self
 
 
