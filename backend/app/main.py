@@ -24,6 +24,8 @@ from app.modules.listings.router import router as listings_router
 from app.modules.listings.ssr_router import _FRONTEND_DIST
 from app.modules.listings.ssr_router import router as ssr_router
 from app.modules.media.router import router as media_router
+from app.modules.orders.router import router as orders_router
+from app.modules.payments.router import router as payments_router
 from app.modules.realtime.router import router as realtime_router
 from app.modules.search.router import router as search_router
 from app.modules.sellers.router import router as sellers_router
@@ -123,6 +125,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai_router)
     app.include_router(realtime_router)
     app.include_router(search_router)
+    app.include_router(orders_router)
+    app.include_router(payments_router)
     app.include_router(ssr_router)
     if (_FRONTEND_DIST / "assets").exists():
         app.mount(

@@ -3,6 +3,7 @@ import { ApiClient } from "./api/client.js";
 import { el } from "./components/dom.js";
 import { KsAnalyticsChart } from "./components/ks-analytics-chart.js";
 import { KsAuthPanel } from "./components/ks-auth-panel.js";
+import { KsBuyerCart } from "./components/ks-buyer-cart.js";
 import { KsSellerWizard } from "./components/ks-seller-wizard.js";
 import { formatINR, t } from "./i18n/i18n.js";
 import { HistoryRouter } from "./router/router.js";
@@ -86,11 +87,17 @@ export function mountApp(root) {
         text: t(lang, "nav.analytics"),
         attrs: { type: "button" },
       }),
+      el("button", {
+        className: "ks-btn ks-btn-secondary",
+        text: t(lang, "nav.cart"),
+        attrs: { type: "button" },
+      }),
       langSelect,
     ];
     navItems[1].addEventListener("click", () => router.navigate("/app/seller/new"));
     navItems[2].addEventListener("click", () => router.navigate("/app/seller/listings"));
     navItems[3].addEventListener("click", () => router.navigate("/app/seller/analytics"));
+    navItems[4].addEventListener("click", () => router.navigate("/app/cart"));
 
     if (state.user) {
       const logoutBtn = el("button", {
@@ -129,6 +136,8 @@ export function mountApp(root) {
           });
         })
       );
+    } else if (state.route.endsWith("/cart")) {
+      main.appendChild(new KsBuyerCart(apiClient, lang));
     } else if (state.route.endsWith("/analytics")) {
       const listings =
         /** @type {Array<{ title_en: string, stock_qty: number, price_paise: number }>} */ (

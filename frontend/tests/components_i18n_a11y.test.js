@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClient } from "../src/js/api/client.js";
 import { KsAnalyticsChart } from "../src/js/components/ks-analytics-chart.js";
 import { KsAuthPanel } from "../src/js/components/ks-auth-panel.js";
+import { KsBuyerCart } from "../src/js/components/ks-buyer-cart.js";
 import { KsSellerWizard } from "../src/js/components/ks-seller-wizard.js";
 import { formatINR, t } from "../src/js/i18n/i18n.js";
 import { appStore, mountApp } from "../src/js/main.js";
@@ -554,5 +555,72 @@ describe("Web Components and WCAG 2.2 AA accessibility", () => {
       logoutBtn.click();
       await new Promise((r) => setTimeout(r, 20));
     }
+  });
+
+  it("renders KsBuyerCart and completes checkout", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              items: [
+                {
+                  listing_id: "l1",
+                  title_en: "Clay Lamp",
+                  quantity: 1,
+                  line_total_paise: 45000,
+                },
+              ],
+              total_paise: 45000,
+            }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ order_number: "KS-20261211-ABC123" }), {
+            status: 201,
+            headers: { "content-type": "application/json" },
+          })
+        )
+    );
+    const cart = new KsBuyerCart(new ApiClient(), "en");
+    document.body.appendChild(cart);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cart.textContent).toContain("Clay Lamp");
+
+    /** @type {HTMLInputElement} */ (cart.querySelector("#ks-ship-name")).value = "Priya";
+    /** @type {HTMLInputElement} */ (cart.querySelector("#ks-ship-phone")).value = "+919800011122";
+    /** @type {HTMLInputElement} */ (cart.querySelector("#ks-ship-addr")).value = "Chennai";
+    /** @type {HTMLInputElement} */ (cart.querySelector("#ks-ship-pin")).value = "600001";
+    /** @type {HTMLFormElement} */ (cart.querySelector("form")).dispatchEvent(
+      new Event("submit", { cancelable: true })
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cart.textContent).toContain("KS-20261211-ABC123");
+
+    // Checkout failure + cart refresh failure branches
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(new Response("Unavailable", { status: 503 }))
+    );
+    await cart.refresh();
+    expect(cart.textContent).toContain("empty");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Invalid PIN" }), {
+          status: 422,
+          headers: { "content-type": "application/json" },
+        })
+      )
+    );
+    /** @type {HTMLFormElement} */ (cart.querySelector("form")).dispatchEvent(
+      new Event("submit", { cancelable: true })
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cart.textContent).toContain("Invalid PIN");
   });
 });
