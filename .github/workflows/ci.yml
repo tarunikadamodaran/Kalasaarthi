@@ -181,13 +181,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install backend & frontend
         run: |
-          cd backend && uv sync && uv run alembic upgrade head
-          cd ../frontend && npm ci && npm run build && npx playwright install chromium
+          (cd "${{ github.workspace }}/backend" && uv sync && uv run alembic upgrade head)
+          (cd "${{ github.workspace }}/frontend" && npm ci && npm run build && npx playwright install --with-deps chromium)
       - name: Run Playwright E2E
         run: |
-          cd backend && uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/e2e-api.log 2>&1 &
-          sleep 4
-          cd ../frontend && E2E_OTP_LOG=/tmp/e2e-api.log npx playwright test
+          cd "${{ github.workspace }}/backend" && uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/e2e-api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/healthz && break; sleep 1; done
+          cd "${{ github.workspace }}/frontend" && E2E_OTP_LOG=/tmp/e2e-api.log npx playwright test
 
   security:
     runs-on: ubuntu-latest
