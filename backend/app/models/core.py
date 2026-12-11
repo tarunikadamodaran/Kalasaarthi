@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -158,6 +159,7 @@ class Listing(UUIDv7PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     price_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     stock_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(384), nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

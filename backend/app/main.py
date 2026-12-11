@@ -21,6 +21,8 @@ from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
 from app.modules.listings.router import router as listings_router
 from app.modules.media.router import router as media_router
+from app.modules.realtime.router import router as realtime_router
+from app.modules.search.router import router as search_router
 from app.modules.sellers.router import router as sellers_router
 from app.modules.users.router import router as users_router
 
@@ -116,6 +118,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(media_router)
     app.include_router(listings_router)
     app.include_router(ai_router)
+    app.include_router(realtime_router)
+    app.include_router(search_router)
     return app
 
 

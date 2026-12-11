@@ -10,7 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import new_uuid7
 from app.models import Category, Listing, ListingMedia, User
-from app.modules.auth.dependencies import DbSession, require_roles
+from app.modules.auth.dependencies import (
+    AppSettings,
+    DbSession,
+    RedisClient,
+    require_roles,
+)
 from app.modules.auth.service import write_audit_log
 from app.modules.listings.schemas import (
     CategoryCreate,
@@ -25,6 +30,7 @@ from app.modules.listings.service import (
     publish_listing,
     update_listing,
 )
+from app.modules.search.service import invalidate_search_cache
 
 router = APIRouter(prefix="/api/v1", tags=["listings"])
 
@@ -194,9 +200,15 @@ async def create_draft_listing(
     payload: ListingCreate,
     current_user: SellerOrAdmin,
     db: DbSession,
+    settings: AppSettings,
 ) -> ListingOut:
     """Create a draft listing owned by the authenticated seller."""
-    listing = await create_listing(db, seller=current_user, payload=payload)
+    listing = await create_listing(
+        db,
+        seller=current_user,
+        payload=payload,
+        onnx_model_path=settings.embedding_onnx_model_path,
+    )
     return await _serialize_listing(db, listing)
 
 
@@ -206,6 +218,8 @@ async def patch_listing(
     payload: ListingUpdate,
     current_user: SellerOrAdmin,
     db: DbSession,
+    redis: RedisClient,
+    settings: AppSettings,
 ) -> ListingOut:
     """Edit listing fields with optimistic version check."""
     listing = await db.scalar(
@@ -215,7 +229,14 @@ async def patch_listing(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found")
     if listing.seller_id != current_user.id and current_user.role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not listing owner")
-    updated = await update_listing(db, listing=listing, actor=current_user, payload=payload)
+    updated = await update_listing(
+        db,
+        listing=listing,
+        actor=current_user,
+        payload=payload,
+        redis=redis,
+        settings=settings,
+    )
     return await _serialize_listing(db, updated)
 
 
@@ -224,6 +245,8 @@ async def publish_seller_listing(
     listing_id: UUID,
     current_user: SellerOrAdmin,
     db: DbSession,
+    redis: RedisClient,
+    settings: AppSettings,
 ) -> ListingOut:
     """Publish a reviewed draft listing to the live marketplace."""
     listing = await db.scalar(
@@ -233,7 +256,13 @@ async def publish_seller_listing(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found")
     if listing.seller_id != current_user.id and current_user.role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not listing owner")
-    published = await publish_listing(db, listing=listing, actor=current_user)
+    published = await publish_listing(
+        db,
+        listing=listing,
+        actor=current_user,
+        redis=redis,
+        settings=settings,
+    )
     return await _serialize_listing(db, published)
 
 
@@ -242,6 +271,7 @@ async def soft_delete_listing(
     listing_id: UUID,
     current_user: SellerOrAdmin,
     db: DbSession,
+    redis: RedisClient,
 ) -> None:
     """Soft-delete and archive a listing."""
     listing = await db.scalar(
@@ -261,3 +291,4 @@ async def soft_delete_listing(
         resource_id=str(listing.id),
     )
     await db.commit()
+    await invalidate_search_cache(redis)

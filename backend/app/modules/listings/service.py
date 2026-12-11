@@ -6,13 +6,18 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from redis.asyncio import Redis
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.db import new_uuid7
 from app.models import Listing, ListingMedia, User
 from app.modules.auth.service import write_audit_log
 from app.modules.listings.schemas import ListingCreate, ListingUpdate
+from app.modules.realtime.service import publish_realtime_event
+from app.modules.search.embeddings import build_listing_search_text, get_embedding_provider
+from app.modules.search.service import invalidate_search_cache
 
 
 def make_slug(title: str) -> str:
@@ -52,11 +57,27 @@ async def attach_media_to_listing(
         media.sort_order = idx
 
 
+def _refresh_listing_embedding(listing: Listing, onnx_model_path: str = "") -> None:
+    text = build_listing_search_text(
+        title_en=listing.title_en,
+        title_hi=listing.title_hi,
+        title_ta=listing.title_ta,
+        description_en=listing.description_en,
+        description_hi=listing.description_hi,
+        description_ta=listing.description_ta,
+        tags_en=listing.tags_en,
+        tags_hi=listing.tags_hi,
+        tags_ta=listing.tags_ta,
+    )
+    listing.embedding = get_embedding_provider(onnx_model_path).embed(text)
+
+
 async def create_listing(
     db: AsyncSession,
     *,
     seller: User,
     payload: ListingCreate,
+    onnx_model_path: str = "",
 ) -> Listing:
     """Create a new draft listing."""
     seed_title = payload.title_en or payload.title_hi or payload.title_ta or "artisan-craft"
@@ -81,6 +102,7 @@ async def create_listing(
         price_paise=payload.price_paise,
         stock_qty=payload.stock_qty,
     )
+    _refresh_listing_embedding(listing, onnx_model_path)
     db.add(listing)
     await db.flush()
     await attach_media_to_listing(
@@ -107,6 +129,8 @@ async def update_listing(
     listing: Listing,
     actor: User,
     payload: ListingUpdate,
+    redis: Redis | None = None,
+    settings: Settings | None = None,
 ) -> Listing:
     """Update listing fields using optimistic concurrency version control."""
     if listing.version != payload.version:
@@ -115,12 +139,16 @@ async def update_listing(
             detail=f"Listing version conflict (expected {listing.version}, got {payload.version})",
         )
 
+    old_price = listing.price_paise
+    old_stock = listing.stock_qty
+
     updates = payload.model_dump(exclude_unset=True, exclude={"version"})
     for field, value in updates.items():
         if isinstance(value, str) and field not in {"status"}:
             value = value.strip()
         setattr(listing, field, value)
 
+    _refresh_listing_embedding(listing, settings.embedding_onnx_model_path if settings else "")
     listing.version += 1
     await write_audit_log(
         db,
@@ -132,6 +160,30 @@ async def update_listing(
     )
     await db.commit()
     await db.refresh(listing)
+
+    if redis is not None:
+        await invalidate_search_cache(redis)
+        if listing.status == "published":
+            if listing.price_paise != old_price:
+                await publish_realtime_event(
+                    redis,
+                    event_type="price.updated",
+                    payload={
+                        "listing_id": str(listing.id),
+                        "slug": listing.slug,
+                        "price_paise": listing.price_paise,
+                    },
+                )
+            if listing.stock_qty != old_stock:
+                await publish_realtime_event(
+                    redis,
+                    event_type="inventory.updated",
+                    payload={
+                        "listing_id": str(listing.id),
+                        "slug": listing.slug,
+                        "stock_qty": listing.stock_qty,
+                    },
+                )
     return listing
 
 
@@ -140,6 +192,8 @@ async def publish_listing(
     *,
     listing: Listing,
     actor: User,
+    redis: Redis | None = None,
+    settings: Settings | None = None,
 ) -> Listing:
     """Publish a draft listing after verifying required title, price, and ready image."""
     source_title = getattr(listing, f"title_{listing.source_language}", "")
@@ -167,6 +221,7 @@ async def publish_listing(
             detail="Listing requires at least one confirmed image before publishing",
         )
 
+    _refresh_listing_embedding(listing, settings.embedding_onnx_model_path if settings else "")
     listing.status = "published"
     if listing.published_at is None:
         listing.published_at = datetime.now(UTC)
@@ -181,6 +236,18 @@ async def publish_listing(
     )
     await db.commit()
     await db.refresh(listing)
+    if redis is not None:
+        await invalidate_search_cache(redis)
+        await publish_realtime_event(
+            redis,
+            event_type="listing.published",
+            payload={
+                "listing_id": str(listing.id),
+                "slug": listing.slug,
+                "price_paise": listing.price_paise,
+                "stock_qty": listing.stock_qty,
+            },
+        )
     return listing
 
 

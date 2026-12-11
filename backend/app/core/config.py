@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "int8"
     ai_daily_quota_per_seller: int = 30
     ai_request_timeout_seconds: int = 30
+    embedding_onnx_model_path: str = ""
 
     # Payments
     razorpay_mode: Literal["test", "live"] = "test"
