@@ -26,10 +26,14 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "cryptography>=51.0.1",
     "pyjwt>=2.15.1",
+    "boto3>=1.44.23",
+    "pillow>=13.0.0",
+    "blurhash>=1.1.5",
 ]
 
 [dependency-groups]
 dev = [
+    "boto3-stubs>=1.44.23",
     "factory-boy>=3.3.3",
     "httpx>=0.28.1",
     "mypy>=1.15.0",
@@ -64,7 +68,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/"]
 
 [[tool.mypy.overrides]]
-module = ["arq.*", "uuid6.*", "factory.*"]
+module = ["arq.*", "uuid6.*", "factory.*", "blurhash.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

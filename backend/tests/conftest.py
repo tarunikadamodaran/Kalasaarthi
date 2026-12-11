@@ -27,6 +27,11 @@ def test_settings() -> Settings:
         ai_provider="mock",
         auth_max_failed_attempts=3,
         auth_lockout_seconds=60,
+        s3_endpoint_url=os.getenv("TEST_S3_ENDPOINT", "http://localhost:9000"),
+        s3_public_endpoint_url=os.getenv("TEST_S3_ENDPOINT", "http://localhost:9000"),
+        s3_bucket_name="kalasaarthi-test",
+        s3_access_key_id=os.getenv("TEST_S3_ACCESS_KEY", "minioadmin"),
+        s3_secret_access_key=os.getenv("TEST_S3_SECRET_KEY", "minioadmin123"),
     )
 
 
