@@ -1,0 +1,75 @@
+[project]
+name = "kalasaarthi-backend"
+version = "0.1.0"
+description = "KalaSaarthi production backend API and async AI workers"
+readme = "../README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "GPL-3.0-only" }
+dependencies = [
+    "alembic>=1.14.1",
+    "arq>=0.26.3",
+    "asyncpg>=0.30.0",
+    "fastapi>=0.115.8",
+    "jinja2>=3.1.5",
+    "opentelemetry-api>=1.30.0",
+    "opentelemetry-instrumentation-fastapi>=0.51b0",
+    "opentelemetry-sdk>=1.30.0",
+    "prometheus-client>=0.21.1",
+    "pydantic>=2.10.6",
+    "pydantic-settings>=2.7.1",
+    "python-multipart>=0.0.20",
+    "redis>=5.2.1",
+    "sqlalchemy[asyncio]>=2.0.38",
+    "structlog>=25.1.0",
+    "uvicorn[standard]>=0.34.0",
+    "uuid6>=2024.7.10",
+]
+
+[dependency-groups]
+dev = [
+    "factory-boy>=3.3.3",
+    "httpx>=0.28.1",
+    "mypy>=1.15.0",
+    "pip-audit>=2.8.0",
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.3",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.9.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "TCH", "RUF", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106"]
+"alembic/**/*.py" = ["I"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/"]
+
+[[tool.mypy.overrides]]
+module = ["arq.*", "uuid6.*", "factory.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--cov=app --cov-report=term-missing --cov-fail-under=85"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/workers/*", "alembic/*"]

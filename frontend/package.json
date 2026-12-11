@@ -1,0 +1,27 @@
+{
+  "name": "kalasaarthi-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint src tests",
+    "format": "prettier --write \"src/**/*.{js,css,html,json}\" \"tests/**/*.js\"",
+    "format:check": "prettier --check \"src/**/*.{js,css,html,json}\" \"tests/**/*.js\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^3.0.7",
+    "eslint": "^9.21.0",
+    "eslint-plugin-no-unsanitized": "^4.1.2",
+    "jsdom": "^26.0.0",
+    "prettier": "^3.5.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.7"
+  }
+}

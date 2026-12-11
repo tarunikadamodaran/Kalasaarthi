@@ -1,0 +1,108 @@
+"""FastAPI application factory and lifespan management."""
+
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import Counter, Histogram
+
+from app.core.config import Settings, get_settings
+from app.core.db import create_engine_and_sessionmaker
+from app.core.logging import configure_logging, get_logger
+from app.core.redis import create_redis_client
+from app.core.telemetry import configure_telemetry
+from app.modules.health.router import router as health_router
+
+HTTP_REQUESTS_TOTAL = Counter(
+    "kalasaarthi_http_requests_total",
+    "Total HTTP requests",
+    ["method", "path", "status_code"],
+)
+HTTP_REQUEST_DURATION_SECONDS = Histogram(
+    "kalasaarthi_http_request_duration_seconds",
+    "HTTP request duration in seconds",
+    ["method", "path"],
+)
+
+logger = get_logger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Initialize and cleanly tear down database and Redis clients."""
+    settings: Settings = app.state.settings
+    engine, session_factory = create_engine_and_sessionmaker(settings.database_url)
+    redis_client = create_redis_client(settings.redis_url)
+
+    app.state.engine = engine
+    app.state.session_factory = session_factory
+    app.state.redis = redis_client
+
+    logger.info("application_started", env=settings.app_env)
+    try:
+        yield
+    finally:
+        await redis_client.aclose()
+        await engine.dispose()
+        logger.info("application_stopped")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    resolved_settings = settings or get_settings()
+    configure_logging(resolved_settings.log_level)
+
+    app = FastAPI(
+        title=resolved_settings.app_name,
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    app.state.settings = resolved_settings
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "Idempotency-Key"],
+    )
+
+    @app.middleware("http")
+    async def request_context_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(
+            request_id=request_id,
+            method=request.method,
+            path=request.url.path,
+        )
+        start = time.perf_counter()
+        response = await call_next(request)
+        duration = time.perf_counter() - start
+        route = request.scope.get("route")
+        route_path = getattr(route, "path", request.url.path)
+        HTTP_REQUESTS_TOTAL.labels(
+            method=request.method,
+            path=route_path,
+            status_code=str(response.status_code),
+        ).inc()
+        HTTP_REQUEST_DURATION_SECONDS.labels(
+            method=request.method,
+            path=route_path,
+        ).observe(duration)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+    configure_telemetry(app)
+    app.include_router(health_router)
+    return app
+
+
+app = create_app()

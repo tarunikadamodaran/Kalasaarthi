@@ -1,0 +1,1 @@
+"""KalaSaarthi backend application package."""
