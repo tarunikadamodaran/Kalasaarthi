@@ -22,7 +22,7 @@ Artisans capture a craft photograph and speak a short story in **English**, **Hi
 <table width="100%">
   <tr>
     <td width="50%" valign="top">
-      <h3>⚙️ Backend &amp; Data Persistence</h3>
+      <h3>Backend &amp; Data Persistence</h3>
       <p>
         <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
         <img src="https://img.shields.io/badge/SQLAlchemy_2.0-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white" alt="SQLAlchemy 2.0" />
@@ -37,7 +37,7 @@ Artisans capture a craft photograph and speak a short story in **English**, **Hi
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🧠 AI &amp; Vernacular Speech Pipeline</h3>
+      <h3>AI &amp; Vernacular Speech Pipeline</h3>
       <p>
         <img src="https://img.shields.io/badge/Google_Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="Gemini" />
         <img src="https://img.shields.io/badge/faster--whisper-10A37F?style=flat-square" alt="faster-whisper" />
@@ -53,7 +53,7 @@ Artisans capture a craft photograph and speak a short story in **English**, **Hi
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎨 Frontend, SSR &amp; Offline PWA</h3>
+      <h3>Frontend, SSR &amp; Offline PWA</h3>
       <p>
         <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
         <img src="https://img.shields.io/badge/ES2023_Web_Components-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="ES2023" />
@@ -68,7 +68,7 @@ Artisans capture a craft photograph and speak a short story in **English**, **Hi
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🛒 Media, Commerce &amp; Realtime</h3>
+      <h3>Media, Commerce &amp; Realtime</h3>
       <p>
         <img src="https://img.shields.io/badge/MinIO_%2F_S3_%2F_R2-C72E49?style=flat-square&logo=minio&logoColor=white" alt="S3 / MinIO" />
         <img src="https://img.shields.io/badge/Pillow_WebP_%2F_AVIF-3776AB?style=flat-square" alt="Pillow" />
@@ -84,7 +84,7 @@ Artisans capture a craft photograph and speak a short story in **English**, **Hi
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🔐 Security &amp; DPDP Compliance</h3>
+      <h3>Security &amp; DPDP Compliance</h3>
       <p>
         <img src="https://img.shields.io/badge/Argon2id-2F4F4F?style=flat-square" alt="Argon2id" />
         <img src="https://img.shields.io/badge/JWT_%2B_HMAC_CSRF-000000?style=flat-square&logo=jsonwebtokens&logoColor=white" alt="JWT" />
@@ -98,7 +98,7 @@ Artisans capture a craft photograph and speak a short story in **English**, **Hi
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📦 DevOps, Testing &amp; Observability</h3>
+      <h3>DevOps, Testing &amp; Observability</h3>
       <p>
         <img src="https://img.shields.io/badge/Docker_Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
         <img src="https://img.shields.io/badge/Caddy_Auto--TLS-1F88C0?style=flat-square&logo=caddy&logoColor=white" alt="Caddy" />
