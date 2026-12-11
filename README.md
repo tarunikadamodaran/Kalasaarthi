@@ -1,69 +1,106 @@
 # KalaSaarthi
 
-An AI-powered marketplace designed to bridge the digital divide for traditional artisans by simplifying online selling through generative AI and a dual-interface platform.
+AI-powered multilingual craft marketplace connecting Indian traditional artisans with buyers. Artisans snap a photo and record a voice story in **English**, **Hindi**, or **Tamil**; KalaSaarthi transcribes the audio with `faster-whisper`, synthesizes an SEO-optimized trilingual listing via a swappable `AIProvider` (Google Gemini by default) for artisan review and edit, and publishes crawlable Jinja2 SSR product pages with live inventory SSE updates.
 
-## About
+> Licensed under **GPL-3.0-only** ([LICENSE.txt](LICENSE.txt)).
 
-KalaSaarthi is a project designed to integrate a generative AI engine within a dual-interface e-commerce platform. Traditional artisan marketplaces often fail rural creators due to complex onboarding, language barriers, and the need for digital marketing skills. This project seeks to overcome these challenges by creating an easy-to-use seller dashboard where artisans can upload a photo and speak a story in their native language, which the AI then converts into a professional, SEO-optimized product listing.
+---
 
-## Features
+## Architecture
 
-Generative AI Integration: Implements Google Gemini API for automated content generation (titles, descriptions, tags).
+```mermaid
+flowchart LR
+    Artisan["Artisan Mobile PWA<br/>(Vanilla ES2023 + IndexedDB Queue)"]
+    Buyer["Buyer Browser / Crawlers<br/>(Jinja2 SSR + JSON-LD + OpenGraph)"]
+    Caddy["Caddy Auto-TLS / Headers"]
+    API["FastAPI (Async Python 3.12)<br/>Auth, Listings, Orders, SSE, SSR"]
+    Worker["ARQ Background Worker<br/>Media Variants, faster-whisper, Gemini"]
+    PG[("PostgreSQL 16<br/>pg_trgm + unaccent + pgvector")]
+    Redis[("Redis 7<br/>Cache, Rate Limits, Streams, Queue")]
+    S3[("S3 / MinIO / R2<br/>WebP + AVIF Variants & Voice Clips")]
+    Prom["Prometheus & Grafana<br/>metrics, traces, alerts"]
 
-Dual-Interface System: Distinct, optimized dashboards for Sellers (Artisans) and Buyers (Consumers).
+    Artisan -->|"HTTP/2 + SSE"| Caddy
+    Buyer -->|"SSR HTML + Cart API"| Caddy
+    Caddy --> API
+    Artisan -->|"Presigned PUT (Media)"| S3
+    API --> PG
+    API --> Redis
+    API --> S3
+    Redis --> Worker
+    Worker --> PG
+    Worker --> S3
+    Prom --> API
+```
 
-Real-time Synchronization: Built on Firestore for instant inventory updates across all users.
+For full technical design specs and decision history, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/AUDIT.md](docs/AUDIT.md), [docs/MIGRATION_BLUEPRINT.md](docs/MIGRATION_BLUEPRINT.md), and [docs/adr/](docs/adr/).
 
-Multilingual Support: Full support for English, Hindi, and Tamil input and output.
+---
 
-Zero-Code Onboarding: A specific scope of simplified UI to ensure usability for non-tech-savvy users.
+## Quickstart (5 Commands or Fewer)
 
-## Requirements
+Prerequisites: Docker & Docker Compose v2, `make` (or `docker compose`), `uv`, and Node.js 22.
 
-Operating System: Requires a modern OS (Windows 10/11, macOS, or Linux) for development; accessible via any web browser on mobile/desktop.
+```bash
+git clone https://github.com/tarunikadamodaran/Kalasaarthi.git && cd Kalasaarthi
+make up
+make migrate
+make test
+```
 
-Development Environment: Node.js environment or a simple local server for hosting the web app.
+- **SSR Marketplace & SEO Product Catalog:** `http://localhost:8000/` (`/?lang=en|hi|ta`)
+- **Artisan Studio & Cart PWA:** `http://localhost:8000/app`
+- **Interactive OpenAPI Docs:** `http://localhost:8000/docs`
+- **Health & Prometheus Metrics:** `http://localhost:8000/healthz`, `/readyz`, `/metrics`
 
-Generative AI: Google Gemini API key is necessary for the content generation module.
+All environment variables are documented in [.env.example](.env.example).
 
-Backend as a Service: Firebase project setup (Authentication and Firestore) is essential for data management.
+---
 
-Version Control: Implementation of Git for collaborative development and effective code management.
+## Screenshots
 
-IDE: Use of VSCode as the Integrated Development Environment for coding, debugging, and version control integration.
+| SSR Marketplace (`/?lang=en`) | Artisan Mobile Studio (`/app`) |
+| :---: | :---: |
+| ![SSR Marketplace Home](docs/screenshots/marketplace-ssr.png) | ![Seller Studio Mobile PWA](docs/screenshots/seller-studio.png) |
 
-Additional Dependencies: Includes Chart.js for analytics visualization and Tailwind CSS for styling.
+---
 
-## System Architecture
+## Measured Benchmarks & Quality Metrics
 
-<img width="1024" height="559" alt="image" src="https://github.com/user-attachments/assets/93747b51-eb2a-45b5-a42b-1df653b88e15" />
+Measured with [scripts/benchmark_listing.py](scripts/benchmark_listing.py) across **10 measured iterations** (2 warmup runs excluded) on the local Docker Compose stack (PostgreSQL 16, Redis 7, MinIO S3, Uvicorn API) executing the complete seller flow (OTP/media presign -> direct S3 PUT -> Pillow EXIF-strip/WebP+AVIF/BlurHash confirmation -> `MockAIProvider` generation -> artisan accept -> atomic publish -> Jinja2 SSR product render):
 
+| Metric | Measured Latency |
+| :--- | :---: |
+| End-to-end listing creation **p50** | **440.45 ms** |
+| End-to-end listing creation **p95** | **478.36 ms** |
+| End-to-end range (**min / max**) | **423.11 ms / 478.36 ms** |
+| Media presign + PUT + variant processing (p50) | **258.96 ms** |
+| AI listing generation harness (p50, `MockAIProvider`) | **74.91 ms** |
+| Accept + publish + Jinja2 SSR render (p50) | **106.28 ms** |
 
-## Output
+> [!NOTE]
+> Live production latency with `AI_PROVIDER=gemini` (`gemini-2.5-flash`) and `faster-whisper` (`base` `int8` CPU inference) includes external API RTT and speech transcription time (budgeted in [prompts/listing_generation_v1.md](prompts/listing_generation_v1.md) and [docs/SLOs.md](docs/SLOs.md) at `< 5 s` p95 for async AI job completion). For AI accuracy, safety limits, and failure modes, see [docs/MODEL_CARD.md](docs/MODEL_CARD.md).
 
-### Output 1 - Seller Dashboard
-<img width="1919" height="971" alt="Screenshot 2025-12-27 075202" src="https://github.com/user-attachments/assets/ebc9606e-277c-432c-a12e-d0af28869960" />
-<img width="1919" height="977" alt="Screenshot 2025-12-27 075230" src="https://github.com/user-attachments/assets/c2b94880-8889-42c0-abbe-edeebf691bb3" />
-<img width="1919" height="969" alt="Screenshot 2025-12-27 075311" src="https://github.com/user-attachments/assets/6fb77c07-d8e3-4f06-95a1-46f348662ec6" />
-<img width="1919" height="974" alt="Screenshot 2025-12-27 075324" src="https://github.com/user-attachments/assets/943798fc-5fd0-4a56-9b6b-44551af4ceaa" />
+---
 
+## Repository Layout
 
+```text
+backend/     FastAPI async API, ARQ workers, SQLAlchemy 2.0 + Alembic migrations, pytest suite
+frontend/    Vite Vanilla ES2023 Web Components, CSS3 tokens, i18n (en/hi/ta), PWA, Vitest + Playwright
+infra/       Docker Compose (dev & prod with Caddy), Prometheus alerts, Grafana dashboards, k6 load tests
+prompts/     Versioned system prompts with prompt-injection delimiter contracts
+eval/        Golden dataset & automated AI evaluation harness (schema, language, grounding, injection)
+scripts/     Postgres backup/restore scripts, listing benchmark, one-off Firebase migration tool
+docs/        Audit, Architecture, ADRs, Migration Blueprint, SLOs, Runbook, Model Card, Screenshots
+```
 
-### Output 2 - Buyer Marketplace
-<img width="1919" height="971" alt="Screenshot 2025-12-27 075202" src="https://github.com/user-attachments/assets/f59ce51c-2bfd-4ca6-8962-1bb8db7797d3" />
-<img width="1919" height="977" alt="Screenshot 2025-12-27 075230" src="https://github.com/user-attachments/assets/3259cd69-be79-4af8-ab70-c25e48688e68" />
-<img width="1917" height="971" alt="image" src="https://github.com/user-attachments/assets/06e351bb-bfa7-4469-a11e-98c1030a87fd" />
+---
 
+## Security & Compliance
 
-## Listing Creation Time: < 1 Minute
-Note: These metrics can be customized based on your actual performance evaluations.
+- Zero Firebase runtime dependencies (`scripts/migrate_firebase.py` is the isolated one-off migration CLI).
+- OWASP ASVS L2 transport/header controls: short-lived JWTs + hashed rotating refresh tokens with reuse detection, HMAC CSRF double-submit cookies, `argon2id` passwords, SSRF validation on outbound fetches, magic-byte & EXIF-strip media hardening, nonce-based strict CSP on SSR HTML.
+- DPDP Act 2023 consent timestamps, user JSON export (`/api/v1/users/me/export`), and soft-delete + anonymization (`/api/v1/users/me`).
 
-## Results and Impact
-
-The KalaSaarthi platform enhances accessibility for rural artisans, providing a valuable tool for inclusive economic growth. The project's integration of Generative AI and vernacular support showcases its potential for intuitive and barrier-free e-commerce. This project serves as a foundation for future developments in digital inclusion technologies and contributes to preserving cultural heritage through economic empowerment.
-
-## Articles published / References
-
-S. Poonia, et al., “Empowerment of Rural Artisans through Information and Communication Technology (ICT) in India,” Journal of Rural and Industrial Development, 2021.
-
-Google AI for Developers, “Gemini API Documentation,” https://ai.google.dev/, Accessed 2025.
+See [SECURITY.md](SECURITY.md), [SECURITY_NOTES.md](SECURITY_NOTES.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
