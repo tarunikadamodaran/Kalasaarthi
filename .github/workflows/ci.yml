@@ -222,7 +222,7 @@ jobs:
       - name: Build backend container image
         run: docker build -t "${IMAGE_REPO}:ci" ./backend
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE_REPO }}:ci
           format: table
