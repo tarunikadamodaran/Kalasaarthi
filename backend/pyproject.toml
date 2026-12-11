@@ -29,6 +29,8 @@ dependencies = [
     "boto3>=1.44.23",
     "pillow>=13.0.0",
     "blurhash>=1.1.5",
+    "faster-whisper>=1.2.1",
+    "rapidfuzz>=3.14.7",
 ]
 
 [dependency-groups]
@@ -68,7 +70,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/"]
 
 [[tool.mypy.overrides]]
-module = ["arq.*", "uuid6.*", "factory.*", "blurhash.*"]
+module = ["arq.*", "uuid6.*", "factory.*", "blurhash.*", "faster_whisper.*", "onnxruntime.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

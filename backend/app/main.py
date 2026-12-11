@@ -16,6 +16,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.redis import create_redis_client
 from app.core.telemetry import configure_telemetry
 from app.modules.admin.router import router as admin_router
+from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.health.router import router as health_router
 from app.modules.listings.router import router as listings_router
@@ -114,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_router)
     app.include_router(media_router)
     app.include_router(listings_router)
+    app.include_router(ai_router)
     return app
 
 
