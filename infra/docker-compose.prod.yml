@@ -64,7 +64,8 @@ services:
       dockerfile: Dockerfile
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
     env_file:
-      - ../.env
+      - path: ../.env
+        required: false
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,7 +82,8 @@ services:
       dockerfile: Dockerfile
     command: ["arq", "app.workers.main.WorkerSettings"]
     env_file:
-      - ../.env
+      - path: ../.env
+        required: false
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,6 +98,7 @@ services:
     image: prom/prometheus:v3.2.1
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prom_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -112,6 +115,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
     deploy:

@@ -16,6 +16,7 @@ help:
 	@echo "  make clean         Remove build/cache artifacts and compose volumes"
 
 up:
+	@[ -f .env ] || cp .env.example .env
 	$(COMPOSE) up --build -d
 
 down:

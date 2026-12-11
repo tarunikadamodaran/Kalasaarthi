@@ -1,5 +1,6 @@
 """S3-compatible object storage adapter (MinIO in dev, Cloudflare R2 / S3 in prod)."""
 
+import contextlib
 from typing import Any
 
 import anyio
@@ -15,6 +16,7 @@ class S3Storage:
 
     def __init__(self, settings: Settings) -> None:
         self.bucket = settings.s3_bucket_name
+        self._allow_dev_cors = settings.app_env in {"development", "test"}
         cfg = Config(signature_version="s3v4", s3={"addressing_style": "path"})
         self._internal = boto3.client(
             "s3",
@@ -41,6 +43,22 @@ class S3Storage:
                 self._internal.head_bucket(Bucket=self.bucket)
             except ClientError:
                 self._internal.create_bucket(Bucket=self.bucket)
+            if self._allow_dev_cors:
+                with contextlib.suppress(ClientError):
+                    self._internal.put_bucket_cors(
+                        Bucket=self.bucket,
+                        CORSConfiguration={
+                            "CORSRules": [
+                                {
+                                    "AllowedHeaders": ["*"],
+                                    "AllowedMethods": ["GET", "PUT", "POST", "HEAD"],
+                                    "AllowedOrigins": ["*"],
+                                    "ExposeHeaders": ["ETag"],
+                                    "MaxAgeSeconds": 3600,
+                                }
+                            ]
+                        },
+                    )
 
         await anyio.to_thread.run_sync(_ensure)
 

@@ -1,5 +1,6 @@
 """FastAPI application factory and lifespan management."""
 
+import mimetypes
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -67,6 +68,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    mimetypes.add_type("application/javascript", ".js")
+    mimetypes.add_type("text/css", ".css")
+    mimetypes.add_type("font/woff2", ".woff2")
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.log_level)
 
@@ -112,6 +116,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             path=route_path,
         ).observe(duration)
         response.headers["X-Request-ID"] = request_id
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "geolocation=(), camera=(self), microphone=(self)"
+        )
+        if resolved_settings.app_env == "production" or resolved_settings.cookie_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     configure_telemetry(app)
@@ -127,7 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router)
     app.include_router(orders_router)
     app.include_router(payments_router)
-    app.include_router(ssr_router)
+    # Mount static SPA assets/fonts BEFORE the catch-all `/app/{spa_path:path}` route
     if (_FRONTEND_DIST / "assets").exists():
         app.mount(
             "/app/assets",
@@ -140,6 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             StaticFiles(directory=str(_FRONTEND_DIST / "fonts")),
             name="spa-fonts",
         )
+    app.include_router(ssr_router)
     return app
 
 

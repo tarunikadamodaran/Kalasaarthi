@@ -1,0 +1,45 @@
+groups:
+  - name: kalasaarthi-slo-alerts
+    rules:
+      - alert: HighHttpErrorRate
+        expr: |
+          sum(rate(kalasaarthi_http_requests_total{status_code=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(kalasaarthi_http_requests_total[5m])), 1) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "KalaSaarthi 5xx error rate above 2%"
+          description: "5xx rate exceeded 2% over the past 5 minutes."
+
+      - alert: HighApiLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(kalasaarthi_http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "KalaSaarthi HTTP p95 latency > 1.5s"
+
+      - alert: HighAIFailureRate
+        expr: |
+          sum(rate(kalasaarthi_ai_generations_total{status="failed"}[15m]))
+          /
+          clamp_min(sum(rate(kalasaarthi_ai_generations_total[15m])), 1) > 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI listing generation failure rate > 10%"
+
+      - alert: ArqQueueBacklogHigh
+        expr: kalasaarthi_arq_queue_depth > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ARQ background queue depth exceeded 50 jobs"

@@ -623,4 +623,145 @@ describe("Web Components and WCAG 2.2 AA accessibility", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(cart.textContent).toContain("Invalid PIN");
   });
+
+  it("handles offline-queue sync branches, analytics canvas ctx, and main cart route", async () => {
+    installInMemoryIndexedDb();
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        ready: Promise.resolve({ sync: { register: vi.fn().mockResolvedValue(undefined) } }),
+      },
+    });
+    const { enqueueOfflineDraft, listOfflineDrafts, removeOfflineDraft } =
+      await import("../src/js/pwa/offline-queue.js");
+    await enqueueOfflineDraft({
+      id: "draft-sync-1",
+      language: "hi",
+      transcriptHint: "मिट्टी का दीपक",
+      imageBlob: null,
+      voiceBlob: null,
+      createdAt: new Date().toISOString(),
+    });
+    expect(await listOfflineDrafts()).toHaveLength(1);
+    await removeOfflineDraft("draft-sync-1");
+    expect(await listOfflineDrafts()).toHaveLength(0);
+
+    // Background sync registration error fallback branch
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        get ready() {
+          return Promise.reject(new Error("SW unavailable"));
+        },
+      },
+    });
+    await enqueueOfflineDraft({
+      id: "draft-sync-2",
+      language: "ta",
+      transcriptHint: "கைவினை",
+      imageBlob: null,
+      voiceBlob: null,
+      createdAt: new Date().toISOString(),
+    });
+
+    // Cover OTP request & verify failure branches in KsAuthPanel
+    const authPanel = new KsAuthPanel(new ApiClient(), "en", vi.fn());
+    document.body.appendChild(authPanel);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+    const sendOtp = /** @type {HTMLButtonElement} */ (
+      Array.from(authPanel.querySelectorAll("button")).find((b) =>
+        (b.textContent || "").includes("Send OTP")
+      )
+    );
+    sendOtp.click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(authPanel.textContent).toContain("network down");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "OTP expired" }), {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        })
+      )
+    );
+    const otpForm = /** @type {HTMLFormElement} */ (authPanel.querySelector("form"));
+    otpForm.dispatchEvent(new Event("submit", { cancelable: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(authPanel.textContent).toContain("OTP expired");
+
+    // Cover cart route & analytics Chart.js construction when 2d context is stubbed
+    const fakeCtx = /** @type {CanvasRenderingContext2D} */ (
+      /** @type {unknown} */ ({
+        canvas: { width: 300, height: 150, style: {} },
+        save: vi.fn(),
+        restore: vi.fn(),
+        scale: vi.fn(),
+        clearRect: vi.fn(),
+        fillRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        stroke: vi.fn(),
+        fill: vi.fn(),
+        closePath: vi.fn(),
+        measureText: () => ({ width: 20 }),
+        fillText: vi.fn(),
+        setTransform: vi.fn(),
+      })
+    );
+    const getCtxSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(fakeCtx);
+    const chartWithCtx = new KsAnalyticsChart("en", [
+      { title_en: "", stock_qty: 5, price_paise: 25000 },
+    ]);
+    document.body.appendChild(chartWithCtx);
+    chartWithCtx.remove();
+    getCtxSpy.mockRestore();
+
+    // Cart route navigation in mountApp
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ items: [], total_paise: 0 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      )
+    );
+    window.history.replaceState({}, "", "/app/cart");
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    appStore.setState({ user: { id: "b1", role: "buyer", full_name: "Priya" } });
+    mountApp(root);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(root.textContent).toContain("Place Order");
+
+    // Step-2 mic rejection & empty-payload Tamil fallback + publish failure in KsSellerWizard
+    const taWiz = new KsSellerWizard(new ApiClient(), "ta", vi.fn());
+    document.body.appendChild(taWiz);
+    taWiz.step = 2;
+    taWiz.imageFile = new File([new Uint8Array([1])], "x.jpg", { type: "" });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockRejectedValue(new Error("mic denied")) },
+    });
+    taWiz.render();
+    const taMic = /** @type {HTMLButtonElement} */ (
+      Array.from(taWiz.querySelectorAll("button")).find((b) => (b.textContent || "").includes("🎤"))
+    );
+    taMic.click();
+    await new Promise((r) => setTimeout(r, 15));
+    expect(taWiz.textContent).toContain("Microphone unavailable");
+
+    taWiz.step = 3;
+    taWiz.generatedJob = { id: "j-ta", output_json: {} };
+    taWiz.render();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("publish network error")));
+    /** @type {HTMLFormElement} */ (taWiz.querySelector("form")).dispatchEvent(
+      new Event("submit", { cancelable: true })
+    );
+    await new Promise((r) => setTimeout(r, 15));
+    expect(taWiz.textContent).toContain("publish network error");
+  });
 });
